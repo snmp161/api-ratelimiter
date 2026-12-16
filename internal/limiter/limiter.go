@@ -21,6 +21,7 @@ type Limiter struct {
 	known           *counter.KnownMap
 	unknown         *counter.UnknownMap
 	store           LimitLookup
+	lookups         lookupGroup
 	metrics         *metrics.Metrics
 	logger          *slog.Logger
 	globalLimit     int64
@@ -71,7 +72,9 @@ func (l *Limiter) decideWithKey(ctx context.Context, apiKey string) bool {
 	lookupCtx, cancel := context.WithTimeout(ctx, l.lookupTimeout)
 	defer cancel()
 
-	limit, found, err := l.store.LookupLimit(lookupCtx, apiKey)
+	limit, found, err := l.lookups.do(lookupCtx, apiKey, func(ctx context.Context) (int64, bool, error) {
+		return l.store.LookupLimit(ctx, apiKey)
+	})
 	if err != nil {
 		// Store already logged the unhealthy transition (once) and
 		// counts the error path; falling back to the global limit is

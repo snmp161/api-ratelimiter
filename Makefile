@@ -65,7 +65,7 @@ dist:
 	@echo "==> artifacts:" && ls -1 dist
 
 lint:
-	golangci-lint run ./...
+	golangci-lint run --timeout=5m ./...
 
 clean:
 	rm -rf dist

@@ -84,6 +84,11 @@ nginx/Angie
 
 Redis недоступен (redisDB1 недоступен) → api_key считается не в redisDB1,
     попадает в UnknownCounters с --global-limit, счётчики продолжают работать
+
+Одновременные LookupLimit для одного api_key объединяются в limiter.lookupGroup:
+один запрос к Redis, общий результат для всех ожидающих. Это не TTL-кэш:
+после завершения lookup следующий запрос снова обращается к Redis. При ошибке
+все ожидающие используют тот же fallback в UnknownCounters с --global-limit.
 ```
 
 Запись в redisDB2/redisDB3 происходит **не в момент блокировки запроса**, а в цикле cleanup. См. раздел 5.
@@ -843,7 +848,7 @@ SIGTERM/SIGINT
 
 | Компонент | Выбор | Обоснование |
 |-----------|-------|-------------|
-| Язык | Go **1.21+** | `log/slog` доступен с 1.21; низкий overhead, нативная конкурентность |
+| Язык | Go **1.25+** | `log/slog`, низкий overhead, нативная конкурентность |
 | Redis | **6.0+** | Стабильный HSET multi-field, ACL, улучшенный RESP3 |
 | Флаги | `github.com/spf13/pflag` | Поддержка формата `--flag` |
 | Redis-клиент | `github.com/redis/go-redis/v9` | Зрелая библиотека, connection pool, multi-db, auto-reconnect |
@@ -986,6 +991,7 @@ api-ratelimiter/
 - api_key не из redisDB1 → попадает в `UnknownCounters`, применяется `--global-limit`
 - запрос без api_key → попадает в `UnknownCounters` по IP, применяется `--global-limit`
 - при недоступности Redis → api_key попадает в `UnknownCounters` с `--global-limit`
+- одновременные lookups одного api_key разделяют один результат (`lookup_test.go`)
 
 **Цикл cleanup (`cleanup_test.go`):**
 - Неактивный счётчик (KnownCounters) удаляется из памяти
@@ -1046,8 +1052,8 @@ unit-тесты в принципе увидеть не могут: права �
 - `github.com/alicebob/miniredis/v2` — Redis в том же процессе (тот же
   что в unit-тестах `store` и `admin`)
 - `net/http` + `github.com/redis/go-redis/v9` — клиенты
-- `github.com/PuerkitoBio/goquery` (пин `v1.9.2` — свежие версии
-  требуют `go >= 1.23` в `go.mod`, проект держит `go 1.21`) —
+- `github.com/PuerkitoBio/goquery` (пин `v1.9.2`, используется только
+  в тестах) —
   DOM-парсинг ответов админки (CSRF-токены, селекторы,
   XSS-escape). **Headless-браузер не используется** — JS в админке
   ограничен 30 строками UX-сахара с полным server-side fallback'ом
@@ -1523,9 +1529,11 @@ UI-индикатор.
 
 ### 20.6. In-memory TTL-кэш для `LookupLimit` (детализация §20.2)
 
-**Что:** `LookupLimit` сейчас идёт в Redis на каждый `/check`. При 5k RPS
-это 5k HGET/сек по redisDB1. Лимиты в DB1 меняются редко (создание/правка
-оператором), поэтому кэш с TTL 30 сек практически идеален.
+**Что:** при последовательных запросах `LookupLimit` идёт в Redis на каждый
+`/check`; одновременные lookups одного ключа уже объединяются в
+`limiter.lookupGroup`. При 5k RPS с разными ключами нагрузка всё равно может
+достигать 5k HGET/сек по redisDB1. Лимиты в DB1 меняются редко
+(создание/правка оператором), поэтому кэш с TTL 30 сек практически идеален.
 
 **Структура:** `sync.Map[apiKey]struct{limit int64; foundAt time.Time}`.
 На miss — Redis lookup, заполнение кэша. На hit с `time.Since(foundAt) <

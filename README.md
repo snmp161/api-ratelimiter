@@ -45,19 +45,19 @@ make dist VERSION=v1.2.3  # release artifacts: tarball + .deb + sha256 in ./dist
 go test -tags=integration -timeout=10m ./test/integration/...
 ```
 
-Requires Go **1.21+**, Redis **6.0+**.
+Requires Go **1.25+**, Redis **6.0+**.
 
 ### Building without CI
 
 This project is feature-complete and is not actively maintained, so the
 GitHub Actions workflows will rot before the code does — pinned actions
-get deprecated, `golangci-lint v1.59` is tied to the Go release it was
+get deprecated, `golangci-lint v2.4.0` is tied to the Go release it was
 built against. None of that blocks a build. Everything CI does is
 reproducible locally:
 
 ```bash
 git clone https://github.com/snmp161/api-ratelimiter && cd api-ratelimiter
-go build ./cmd/api-ratelimiter        # any Go >= 1.21; newer toolchains build old modules
+go build ./cmd/api-ratelimiter        # any Go >= 1.25; newer toolchains build old modules
 go test ./...                          # unit tests
 make dist VERSION=v1.2.3               # exactly what release.yml publishes
 ```
