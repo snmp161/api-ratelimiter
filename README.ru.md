@@ -47,19 +47,19 @@ make dist VERSION=v1.2.3  # артефакты релиза: tarball + .deb + sh
 go test -tags=integration -timeout=10m ./test/integration/...
 ```
 
-Требования: Go **1.21+**, Redis **6.0+**.
+Требования: Go **1.25+**, Redis **6.0+**.
 
 ### Сборка без CI
 
 Проект функционально закончен и активно не поддерживается, поэтому
 workflow'ы GitHub Actions протухнут раньше, чем код: запиненные actions
-депрекейтятся, `golangci-lint v1.59` привязан к той версии Go, под
+депрекейтятся, `golangci-lint v2.4.0` привязан к той версии Go, под
 которую собран. На сборку это не влияет — всё, что делает CI,
 воспроизводится локально:
 
 ```bash
 git clone https://github.com/snmp161/api-ratelimiter && cd api-ratelimiter
-go build ./cmd/api-ratelimiter        # любой Go >= 1.21; новые тулчейны собирают старые модули
+go build ./cmd/api-ratelimiter        # любой Go >= 1.25; новые тулчейны собирают старые модули
 go test ./...                          # юнит-тесты
 make dist VERSION=v1.2.3               # ровно то, что публикует release.yml
 ```

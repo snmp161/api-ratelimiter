@@ -17,7 +17,7 @@ via `error_page`.
 
 ## Tech stack
 
-- Go 1.22 (module name: `api-ratelimiter`)
+- Go 1.25 (module name: `api-ratelimiter`)
 - Redis 6+ with three logical DBs hardcoded (`store/redis.go`):
   - `DB1` — per-api-key limits (operator-managed)
   - `DB2` — abusive api-keys (auto-populated by cleanup)
@@ -57,7 +57,7 @@ make dist VERSION=v1.2.3   # tarball + .deb + sha256, same as release.yml
 ```
 
 CI runs the same with `-race`, `-coverpkg=./...`, and golangci-lint
-v1.59. Match locally before committing. **All tests must be green
+v2.4.0. Match locally before committing. **All tests must be green
 under `-race`.**
 
 ## Project-specific invariants (don't break)
@@ -92,6 +92,10 @@ under `-race`.**
 10. **Sort with explicit tiebreaker.** Snapshot iterates a Go map
     (randomised). `sort.Slice` without a `Key` tiebreaker → page reloads
     show different orders. See `admin/admin.go::topKnown`/`topUnknown`.
+11. **Coalesce concurrent lookups per API key.** `limiter.lookupGroup`
+    shares one in-flight `LookupLimit` result with concurrent requests
+    for the same key. This avoids pool exhaustion under a hot-key
+    burst; actual lookup errors still follow invariant 3.
 
 ## What is and isn't the project name
 
@@ -155,9 +159,9 @@ test). Plan and known deviations: spec §17.2.
 - Don't call `t.Fatalf`-ing helpers (`mustCheck`, `adminBody`, …) from
   a spawned goroutine — use `s.doCheck` / a plain client and assert
   after the goroutines join.
-- `goquery` is pinned to **v1.9.2**: v1.10+ requires `go >= 1.23` in
-  `go.mod` and the project stays on `go 1.21`. Never `go get @latest`
-  here — it silently rewrites the `go` directive.
+- `goquery` is pinned to **v1.9.2** as a test-only dependency. Never
+  `go get @latest` here — dependency updates can silently rewrite the
+  `go` directive.
 
 ## CI / release lifecycle
 
@@ -181,7 +185,7 @@ Consequences for anything you do here:
   asked. The pins in `go.mod`/`go.sum` and the workflows are deliberate.
 - **The local build is authoritative.** `go build` + `go test` +
   `make dist` reproduce everything CI does. GitHub Actions will rot
-  first (pinned actions get deprecated; golangci-lint v1.59 is tied to
+  first (pinned actions get deprecated; golangci-lint v2.4.0 is tied to
   its Go release) — that is expected and must never block a release.
   `lint` is `continue-on-error` in `release.yml` and not in its `needs`.
 - Rationale and the "how to build this in 2030" checklist live in the

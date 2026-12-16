@@ -1,21 +1,32 @@
-# Pinned linter set. CI passes only --timeout on the command line, so
-# without this file the effective set would be "whatever the installed
-# golangci-lint defaults to" — and that drifts between versions. The
-# list below is golangci-lint v1.59's default set plus gofmt.
-#
-# Integration tests (build tag `integration`) are deliberately NOT
-# linted: they are excluded by the default build tags, and enabling them
-# here would couple a frozen test harness to future linter releases.
-run:
-  timeout: 5m
-
+# Pinned golangci-lint v2.4.0 configuration. Keep the enabled set explicit
+# so it cannot drift with defaults. Integration tests remain excluded by
+# their build tag.
+version: "2"
 linters:
-  disable-all: true
+  default: none
   enable:
     - errcheck
-    - gosimple
     - govet
     - ineffassign
     - staticcheck
     - unused
+  exclusions:
+    generated: lax
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
+    paths:
+      - third_party$
+      - builtin$
+      - examples$
+formatters:
+  enable:
     - gofmt
+  exclusions:
+    generated: lax
+    paths:
+      - third_party$
+      - builtin$
+      - examples$

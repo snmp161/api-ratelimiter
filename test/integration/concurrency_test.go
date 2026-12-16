@@ -96,8 +96,8 @@ func TestConcurrency_SingleKeyExactAccounting(t *testing.T) {
 			t.Errorf("allowed = %d, want at least %d", allowed, wantAllowed)
 		}
 	case allowed != wantAllowed:
-		t.Errorf("allowed = %d, want exactly %d (limit %d minus the warm-up request)",
-			allowed, wantAllowed, limit)
+		t.Errorf("allowed = %d, want exactly %d (limit %d minus the warm-up request)\nstdout:\n%s",
+			allowed, wantAllowed, limit, s.stdoutSnapshot())
 	}
 
 	// The service's own accounting must agree with what the clients saw.
